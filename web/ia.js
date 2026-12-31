@@ -1,7 +1,7 @@
 // Conexión con Claude para la app Android. En la versión web de Claude este archivo no se usa.
 import Anthropic from '@anthropic-ai/sdk';
 
-const MODEL = 'claude-opus-5-6';
+const MODEL = 'claude-haiku-5-5';
 const KEY = 'calorias-clave';
 const read = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
 const client = (apiKey) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
@@ -40,11 +40,10 @@ async function run(input, { images, signal, onText, schema } = {}) {
   }
   let message;
   try {
-    const stream = client(apiKey).beta.messages.stream({
+    // Haiku no admite modelos de respaldo: si rechaza, se avisa en pantalla.
+    const stream = client(apiKey).messages.stream({
       model: MODEL,
       max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
       output_config: { effort: 'medium', ...(schema ? { format: { type: 'json_schema', schema } } : {}) },
       messages,
     }, { signal });

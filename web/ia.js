@@ -1,10 +1,12 @@
 // Conexión con la IA (Gemini o Claude) para el APK y la web instalable. La versión dentro de Claude no usa este archivo.
 import Anthropic from '@anthropic-ai/sdk';
 import './actualizar.js';
+import './alimentos.js';
 
 const MODEL = 'claude-haiku-5-5';
-const GEMINI = 'gemini-3.8-flash';
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI;
+// Si el primero está saturado o sin cupo, se usa el siguiente (ambos tienen plan gratis).
+const GEMINI = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
 // Las claves de Claude empiezan con sk-ant-; cualquier otra se trata como de Google.
 const isClaude = (k) => k.startsWith('sk-ant-');
 const KEY = 'calorias-clave';
@@ -46,6 +48,27 @@ async function google(url, apiKey, init = {}) {
   throw fail('upstream_error');
 }
 
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// Reintenta cuando Google está saturado y, si sigue igual, cambia de modelo.
+async function generar(apiKey, init) {
+  let ultimo;
+  for (const modelo of GEMINI) {
+    for (let intento = 0; intento < 2; intento++) {
+      try {
+        return await google(GEMINI_URL + modelo + ':generateContent', apiKey, init);
+      } catch (e) {
+        if (e.code !== 'busy' && e.code !== 'rate_limited') throw e;
+        ultimo = e;
+        if (e.code === 'rate_limited') break;
+        if (!intento) await espera(1500);
+        if (init.signal?.aborted) throw fail('cancelled');
+      }
+    }
+  }
+  throw ultimo;
+}
+
 async function runGemini(apiKey, messages, { images, signal, onText, schema }) {
   // Google llama "model" al asistente y espera los turnos alternados.
   const contents = [];
@@ -57,7 +80,7 @@ async function runGemini(apiKey, messages, { images, signal, onText, schema }) {
   for (const img of images || []) {
     contents[contents.length - 1].parts.unshift({ inlineData: { mimeType: img.type || 'image/jpeg', data: await base64(img) } });
   }
-  const body = await google(GEMINI_URL + ':generateContent', apiKey, {
+  const body = await generar(apiKey, {
     method: 'POST',
     signal,
     body: JSON.stringify({
@@ -125,7 +148,7 @@ window.miIA = {
     if (isClaude(key)) {
       try { await client(key).models.retrieve(MODEL); } catch (e) { throw explain(e); }
     } else {
-      await google(GEMINI_URL, key);
+      await google(GEMINI_URL + GEMINI[0], key);
     }
     localStorage.setItem(KEY, key);
   },

@@ -6,7 +6,8 @@
     "web": "node armar-web.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.25.0"
+    "@anthropic-ai/sdk": "1.25.0",
+    "@zxing/library": "0.21.3"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

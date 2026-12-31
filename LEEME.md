@@ -26,6 +26,9 @@ En el teléfono, abre **Releases** del repositorio, descarga `Calorias.apk` y pe
 
 La app reconoce sola de cuál es. La clave queda solo en ese teléfono; no la pegues en ningún archivo de este proyecto.
 
+## Buscar alimentos y códigos de barras
+En **Agregar**: la lista de alimentos comunes funciona sin internet (valores aproximados). Los productos envasados y los códigos de barras se consultan en [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL) y no necesitan clave de IA.
+
 ## Cambiar algo
 La pantalla está en `web/index.html` y la conexión con la IA en `web/ia.js`.
 Cada cambio subido a `main` actualiza el iPhone y genera un APK nuevo.

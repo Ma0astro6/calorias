@@ -1,5 +1,6 @@
 // Conexión con la IA (Gemini o Claude) para el APK y la web instalable. La versión dentro de Claude no usa este archivo.
 import Anthropic from '@anthropic-ai/sdk';
+import './actualizar.js';
 
 const MODEL = 'claude-haiku-5-5';
 const GEMINI = 'gemini-3.8-flash';

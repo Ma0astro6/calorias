@@ -7,6 +7,9 @@ const sitio = 'sitio';
 mkdirSync(apk, { recursive: true });
 mkdirSync(sitio, { recursive: true });
 
+// GitHub numera cada compilación; con ese número la app sabe si quedó atrasada.
+const version = Number(process.env.GITHUB_RUN_NUMBER || 0);
+
 const cambiar = (texto, de, a) => {
   if (!texto.includes(de)) throw new Error('No encontré en web/index.html: ' + de);
   return texto.replace(de, () => a);
@@ -22,6 +25,7 @@ await build({
   platform: 'browser',
   target: ['chrome90', 'safari15.4'],
   external: ['node:*'],
+  define: { __VERSION__: String(version), __REPO__: JSON.stringify(process.env.GITHUB_REPOSITORY || '') },
   outfile: apk + '/ia.js',
 });
 
@@ -36,6 +40,8 @@ const cabecera = `<meta name="viewport" content="width=device-width,initial-scal
 const [meta, estilo] = cabecera.split(/\n(?=<style>)/);
 let web = cambiar(html, '<meta name="viewport" content="width=device-width,initial-scale=1">', meta);
 web = cambiar(web, '</head>', estilo + '\n</head>');
+web = cambiar(web, '<script src="ia.js"></script>', `<script src="ia.js?v=${version}"></script>`);
 writeFileSync(sitio + '/index.html', web);
+writeFileSync(sitio + '/version.json', JSON.stringify({ version }));
 cpSync(apk + '/ia.js', sitio + '/ia.js');
 cpSync('web/publico', sitio, { recursive: true });

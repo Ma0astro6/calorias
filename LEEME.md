@@ -29,6 +29,7 @@ La app reconoce sola de cuál es. La clave queda solo en ese teléfono; no la pe
 ## Cambiar algo
 La pantalla está en `web/index.html` y la conexión con la IA en `web/ia.js`.
 Cada cambio subido a `main` actualiza el iPhone y genera un APK nuevo.
+La app avisa sola cuando hay una versión más nueva (desde la 1.5).
 
 ## Importante
 - Cada teléfono tiene su propio diario. No se sincronizan.

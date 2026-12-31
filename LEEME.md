@@ -19,10 +19,12 @@ En el teléfono, abre **Releases** del repositorio, descarga `Calorias.apk` y pe
 3. Úsala siempre desde ese ícono, y crea tu plan ahí: Safari y el ícono guardan datos por separado.
 
 ## Activar la foto con IA (en cada teléfono)
-1. Entra a platform.claude.com, carga créditos y crea una clave de API.
+1. Consigue una clave:
+   - **Gemini (tiene plan gratis):** en https://aistudio.google.com/apikey. Con el plan gratis, Google puede usar y revisar lo que envíes.
+   - **Claude (de pago):** en platform.claude.com, con créditos cargados.
 2. En la app: **Perfil → Foto con IA**, pega la clave y toca "Guardar y probar".
 
-La clave queda solo en ese teléfono. No la pegues en ningún archivo de este proyecto.
+La app reconoce sola de cuál es. La clave queda solo en ese teléfono; no la pegues en ningún archivo de este proyecto.
 
 ## Cambiar algo
 La pantalla está en `web/index.html` y la conexión con la IA en `web/ia.js`.

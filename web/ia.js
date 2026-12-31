@@ -1,7 +1,11 @@
-// Conexión con Claude para la app Android. En la versión web de Claude este archivo no se usa.
+// Conexión con la IA (Gemini o Claude) para el APK y la web instalable. La versión dentro de Claude no usa este archivo.
 import Anthropic from '@anthropic-ai/sdk';
 
 const MODEL = 'claude-haiku-5-5';
+const GEMINI = 'gemini-3.8-flash';
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI;
+// Las claves de Claude empiezan con sk-ant-; cualquier otra se trata como de Google.
+const isClaude = (k) => k.startsWith('sk-ant-');
 const KEY = 'calorias-clave';
 const read = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
 const client = (apiKey) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
@@ -24,12 +28,59 @@ const base64 = (blob) => new Promise((ok, no) => {
   r.readAsDataURL(blob);
 });
 
+// Devuelve la respuesta de Google o lanza el código de error que entiende la pantalla.
+async function google(url, apiKey, init = {}) {
+  let res;
+  try {
+    res = await fetch(url, { ...init, headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey } });
+  } catch {
+    throw fail(init.signal?.aborted ? 'cancelled' : 'offline');
+  }
+  const body = await res.json().catch(() => null);
+  if (res.ok && body) return body;
+  if (res.status === 429) throw fail('rate_limited');
+  if (res.status === 401 || (res.status === 400 && /api.?key/i.test(body?.error?.message))) throw fail('bad_key');
+  if (res.status === 403) throw fail('denied');
+  if (res.status >= 500) throw fail('busy');
+  throw fail('upstream_error');
+}
+
+async function runGemini(apiKey, messages, { images, signal, onText, schema }) {
+  // Google llama "model" al asistente y espera los turnos alternados.
+  const contents = [];
+  for (const m of messages) {
+    const role = m.role === 'assistant' ? 'model' : 'user';
+    if (contents[contents.length - 1]?.role !== role) contents.push({ role, parts: [] });
+    contents[contents.length - 1].parts.push({ text: m.content });
+  }
+  for (const img of images || []) {
+    contents[contents.length - 1].parts.unshift({ inlineData: { mimeType: img.type || 'image/jpeg', data: await base64(img) } });
+  }
+  const body = await google(GEMINI_URL + ':generateContent', apiKey, {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({
+      contents,
+      ...(schema ? { generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } } : {}),
+    }),
+  });
+  if (signal?.aborted) throw fail('cancelled');
+  const answer = body.candidates?.[0];
+  const reason = answer?.finishReason;
+  if (body.promptFeedback?.blockReason || /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/.test(reason || '')) throw fail('refused');
+  const text = (answer?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+  if (!text || (schema && reason === 'MAX_TOKENS')) throw fail('invalid_json');
+  onText?.({ text, delta: text });
+  return text;
+}
+
 async function run(input, { images, signal, onText, schema } = {}) {
   const apiKey = read();
   if (!apiKey) throw fail('no_key');
   const messages = typeof input === 'string'
     ? [{ role: 'user', content: input }]
     : input.map((m) => ({ role: m.role, content: m.content }));
+  if (!isClaude(apiKey)) return runGemini(apiKey, messages, { images, signal, onText, schema });
   if (images?.length) {
     const last = messages[messages.length - 1];
     const blocks = [];
@@ -70,7 +121,11 @@ window.miIA = {
   hasKey: () => !!read(),
   // Comprueba la clave sin gastar créditos antes de guardarla.
   async save(key) {
-    try { await client(key).models.retrieve(MODEL); } catch (e) { throw explain(e); }
+    if (isClaude(key)) {
+      try { await client(key).models.retrieve(MODEL); } catch (e) { throw explain(e); }
+    } else {
+      await google(GEMINI_URL, key);
+    }
     localStorage.setItem(KEY, key);
   },
   clear: () => localStorage.removeItem(KEY),
